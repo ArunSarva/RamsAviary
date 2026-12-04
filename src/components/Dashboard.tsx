@@ -1,77 +1,95 @@
 import React, { useMemo, useState } from "react";
-import {
-  TrendingUp,
-  TrendingDown,
-  // DollarSign,
-  Bird,
-  // ShoppingCart,
-  CreditCard,
-} from "lucide-react";
+import { TrendingUp, TrendingDown, Bird, CreditCard, type LucideIcon } from "lucide-react";
+import { Card, Grid, Select, Stack, Text } from "react-typescript-ui";
 import { AppData } from "../types";
+import { colors, fmt } from "../theme";
 
 interface DashboardProps {
   data: AppData;
 }
 
-const fmt = (n: number) => "₹" + n.toLocaleString("en-IN");
+const ALL = "all";
+const MONTH_NAMES = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
+const pad2 = (n: number) => String(n).padStart(2, "0");
 
-const ALL_TIME = "all";
-const currentMonthKey = () => new Date().toISOString().slice(0, 7);
-const monthLabel = (key: string) => {
-  const [y, m] = key.split("-").map(Number);
-  return new Date(y, m - 1, 1).toLocaleDateString("en-IN", {
-    month: "long",
-    year: "numeric",
-  });
-};
+const StatCard = ({ icon: Icon, label, value, sub, valueColor }: {
+  icon: LucideIcon;
+  label: string;
+  value: React.ReactNode;
+  sub?: string;
+  valueColor?: string;
+}) => (
+  <Card variant="outlined" padding="md">
+    <Stack gap="xs">
+      <Stack direction="row" gap="sm" align="center">
+        <span style={{ color: colors.muted, display: "inline-flex" }}><Icon size={16} strokeWidth={1.75} /></span>
+        <span className="label">{label}</span>
+      </Stack>
+      <span className="big-number" style={{ color: valueColor || colors.heading }}>{value}</span>
+      {sub && <span className="muted tiny">{sub}</span>}
+    </Stack>
+  </Card>
+);
 
-const StatCard = ({ icon: Icon, label, value, sub, color, textColor }: any) => (
-  <div className="glass-card rounded-2xl p-4 flex flex-col gap-1.5">
-    <div className="flex items-center gap-2">
-      <div className={`p-1.5 rounded-lg ${color}`}>
-        <Icon size={15} className="text-white" />
-      </div>
-      <span className="text-white/50 text-xs font-medium">{label}</span>
-    </div>
-    <div className={`text-xl font-bold ${textColor || "text-white"}`}>
-      {value}
-    </div>
-    {sub && <div className="text-white/40 text-[11px]">{sub}</div>}
-  </div>
+const SectionTitle = ({ children }: { children: React.ReactNode }) => (
+  <p className="title" style={{ marginBottom: 12 }}>{children}</p>
 );
 
 const Dashboard: React.FC<DashboardProps> = ({ data }) => {
-  const months = useMemo(() => {
-    const isValidMonthKey = (key: string) =>
-      /^\d{4}-\d{2}$/.test(key) && !isNaN(new Date(key + "-01").getTime());
-    const set = new Set<string>();
-    data.birds.forEach((b) => {
-      const key = b.date?.slice(0, 7);
-      if (key && isValidMonthKey(key)) set.add(key);
-    });
-    data.feeds.forEach((f) => {
-      const key = f.date?.slice(0, 7);
-      if (key && isValidMonthKey(key)) set.add(key);
-    });
-    set.add(currentMonthKey());
-    return Array.from(set).sort().reverse();
-  }, [data.birds, data.feeds]);
+  const now = new Date();
+  const currentYear = now.getFullYear();
+  const currentMonth = now.getMonth() + 1;
 
-  const [selectedMonth, setSelectedMonth] = useState(currentMonthKey());
+  // Every year from the earliest transaction up to this year, newest first.
+  const years = useMemo(() => {
+    let earliest = currentYear;
+    for (const t of [...data.birds, ...data.feeds]) {
+      if (!/^\d{4}-\d{2}/.test(t.date || "")) continue;
+      const y = Number(t.date.slice(0, 4));
+      if (y >= 1900 && y < earliest) earliest = y;
+    }
+    const list: number[] = [];
+    for (let y = currentYear; y >= earliest; y--) list.push(y);
+    return list;
+  }, [data.birds, data.feeds, currentYear]);
+
+  const [selectedYear, setSelectedYear] = useState(ALL);
+  const [selectedMonth, setSelectedMonth] = useState(ALL);
+
+  const monthCount = Number(selectedYear) === currentYear ? currentMonth : 12;
+
+  const changeYear = (y: string) => {
+    setSelectedYear(y);
+    // Reset the month for All Time, or if it hasn't happened yet this year.
+    if (y === ALL || (Number(y) === currentYear && Number(selectedMonth) > currentMonth)) {
+      setSelectedMonth(ALL);
+    }
+  };
+
+  const prefix =
+    selectedYear === ALL
+      ? ""
+      : selectedMonth === ALL
+        ? selectedYear
+        : `${selectedYear}-${selectedMonth}`;
+
+  const periodLabel =
+    selectedYear === ALL
+      ? "All Time"
+      : selectedMonth === ALL
+        ? selectedYear
+        : `${MONTH_NAMES[Number(selectedMonth) - 1]} ${selectedYear}`;
 
   const birds = useMemo(
-    () =>
-      selectedMonth === ALL_TIME
-        ? data.birds
-        : data.birds.filter((b) => b.date.slice(0, 7) === selectedMonth),
-    [data.birds, selectedMonth],
+    () => (prefix ? data.birds.filter((b) => b.date?.startsWith(prefix)) : data.birds),
+    [data.birds, prefix],
   );
   const feeds = useMemo(
-    () =>
-      selectedMonth === ALL_TIME
-        ? data.feeds
-        : data.feeds.filter((f) => f.date.slice(0, 7) === selectedMonth),
-    [data.feeds, selectedMonth],
+    () => (prefix ? data.feeds.filter((f) => f.date?.startsWith(prefix)) : data.feeds),
+    [data.feeds, prefix],
   );
 
   const totalSell = birds.reduce((s, b) => s + b.amount, 0);
@@ -113,186 +131,135 @@ const Dashboard: React.FC<DashboardProps> = ({ data }) => {
     .slice(0, 5)
     .map(({ b }) => b);
 
+  const yearOptions = [
+    { label: "All Time", value: ALL },
+    ...years.map((y) => ({ label: String(y), value: String(y) })),
+  ];
+  const monthOptions = [
+    { label: "All months", value: ALL },
+    ...MONTH_NAMES.slice(0, monthCount).map((name, i) => ({ label: name, value: pad2(i + 1) })),
+  ];
+
   return (
-    <div className="space-y-4">
-      {/* Month selector */}
-      <div className="glass-card rounded-2xl p-3 flex items-center justify-between gap-2">
-        <span className="text-white/50 text-xs font-medium pl-1">
-          Showing
-        </span>
-        <select
-          value={selectedMonth}
-          onChange={(e) => setSelectedMonth(e.target.value)}
-          className="glass-input rounded-xl px-3 py-2 text-sm text-white flex-1 max-w-[50%]"
-        >
-          <option value={ALL_TIME}>All Time</option>
-          {months.map((m) => (
-            <option key={m} value={m}>
-              {monthLabel(m)}
-            </option>
-          ))}
-        </select>
-      </div>
+    <Stack gap="md">
+      {/* Year + month selector */}
+      <Card variant="outlined" padding="sm">
+        <div className="row">
+          <span className="label">Showing</span>
+          <Stack direction="row" gap="sm" style={{ flex: 1, justifyContent: "flex-end" }}>
+            <Select
+              aria-label="Year"
+              value={selectedYear}
+              onChange={(e) => changeYear(e.target.value)}
+              options={yearOptions}
+              style={{ maxWidth: 144 }}
+            />
+            <Select
+              aria-label="Month"
+              value={selectedMonth}
+              onChange={(e) => setSelectedMonth(e.target.value)}
+              disabled={selectedYear === ALL}
+              options={monthOptions}
+              style={{ maxWidth: 144 }}
+            />
+          </Stack>
+        </div>
+      </Card>
 
       {birds.length === 0 && feeds.length === 0 ? (
-        <div className="glass-card rounded-2xl p-8 text-center">
-          <p className="text-white/70 font-semibold mb-1">
-            No records for {selectedMonth === ALL_TIME ? "this range" : monthLabel(selectedMonth)}
-          </p>
-          <p className="text-white/40 text-sm">
-            Try a different month or switch to All Time.
-          </p>
-        </div>
+        <Card variant="outlined" padding="lg" className="center">
+          <p className="title" style={{ marginBottom: 4 }}>No records for {periodLabel}</p>
+          <Text color="muted" size="sm">Try a different year or month, or switch to All Time.</Text>
+        </Card>
       ) : (
-      <>
-      {/* P&L hero card */}
-      <div className="glass-card rounded-2xl p-5 flex items-center justify-between">
-        <div>
-          <p className="text-white/50 text-xs mb-1">
-            {profit >= 0 ? "Net Profit" : "Net Loss"}
-          </p>
-          <p
-            className={`text-3xl font-bold ${profit >= 0 ? "text-emerald-400" : "text-rose-400"}`}
-          >
-            {fmt(Math.abs(profit))}
-          </p>
-          <p className="text-white/40 text-xs mt-1">
-            Sales {fmt(totalSell)} · Buys {fmt(totalBuy)}
-          </p>
-        </div>
-        <div
-          className={`w-14 h-14 rounded-2xl flex items-center justify-center text-2xl ${profit >= 0 ? "bg-emerald-500/20" : "bg-rose-500/20"}`}
-        >
-          {profit >= 0 ? "📈" : "📉"}
-        </div>
-      </div>
-
-      {/* Stat grid */}
-      <div className="grid grid-cols-2 gap-3">
-        <StatCard
-          icon={TrendingUp}
-          label="Total Sales"
-          value={fmt(totalSell)}
-          sub={`${birds.length} transactions`}
-          color="bg-emerald-500/30"
-          textColor="text-emerald-400"
-        />
-        <StatCard
-          icon={TrendingDown}
-          label="Purchases"
-          value={fmt(totalBuy)}
-          sub={`${feeds.length} transactions`}
-          color="bg-rose-500/30"
-          textColor="text-rose-400"
-        />
-        <StatCard
-          icon={Bird}
-          label="Birds Sold"
-          value={totalBirdsSold}
-          sub="Total qty"
-          color="bg-sky-500/30"
-        />
-        <StatCard
-          icon={CreditCard}
-          label="Unpaid"
-          value={fmt(unpaidSell)}
-          sub="Pending"
-          color="bg-amber-500/30"
-          textColor="text-amber-400"
-        />
-      </div>
-
-      {/* Top birds */}
-      {topBirds.length > 0 && (
-        <div className="glass-card rounded-2xl p-4">
-          <h3 className="text-white text-sm font-semibold mb-3 flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-violet-400 inline-block" />
-            Top Birds by Revenue
-          </h3>
-          <div className="space-y-2.5">
-            {topBirds.map(([bird, amount]) => {
-              const pct = Math.round((amount / totalSell) * 100);
-              return (
-                <div key={bird}>
-                  <div className="flex justify-between text-xs mb-1">
-                    <span className="text-white/70 truncate max-w-[55%]">
-                      {bird}
-                    </span>
-                    <span className="text-white font-medium">
-                      {fmt(amount)}{" "}
-                      <span className="text-white/40">({pct}%)</span>
-                    </span>
-                  </div>
-                  <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
-                    <div
-                      className="h-full rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-500"
-                      style={{ width: `${pct}%` }}
-                    />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* Locations */}
-      {topLocations.length > 0 && (
-        <div className="glass-card rounded-2xl p-4">
-          <h3 className="text-white text-sm font-semibold mb-3 flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-sky-400 inline-block" />
-            Sales by Location
-          </h3>
-          <div className="grid grid-cols-2 gap-2">
-            {topLocations.map(([loc, amount]) => (
-              <div key={loc} className="glass rounded-xl p-3">
-                <p className="text-white/60 text-xs mb-0.5">
-                  {loc || "Unknown"}
+        <>
+          {/* P&L hero card */}
+          <Card variant="outlined" padding="lg">
+            <div className="row">
+              <div>
+                <p className="label" style={{ marginBottom: 4 }}>{profit >= 0 ? "Net profit" : "Net loss"}</p>
+                <p className="hero-number" style={{ color: profit >= 0 ? colors.income : colors.expense }}>
+                  {fmt(Math.abs(profit))}
                 </p>
-                <p className="text-white font-semibold text-sm">
-                  {fmt(amount)}
+                <p className="muted tiny" style={{ marginTop: 4 }}>
+                  Sales {fmt(totalSell)} · Buys {fmt(totalBuy)}
                 </p>
               </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Recent sales */}
-      {recentSales.length > 0 && (
-        <div className="glass-card rounded-2xl p-4">
-          <h3 className="text-white text-sm font-semibold mb-3 flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 inline-block" />
-            Recent Sales
-          </h3>
-          <div className="space-y-2">
-            {recentSales.map((b, i) => (
-              <div
-                key={i}
-                className="flex items-center justify-between py-2 border-b border-white/5 last:border-0"
-              >
-                <div className="min-w-0">
-                  <p className="text-white text-sm font-medium truncate">
-                    {b.birds}
-                  </p>
-                  <p className="text-white/40 text-xs">
-                    {b.customerName} · {b.date}
-                  </p>
-                </div>
-                <div className="text-right ml-3 shrink-0">
-                  <p className="text-emerald-400 font-semibold text-sm">
-                    {fmt(b.amount)}
-                  </p>
-                  <p className="text-white/40 text-xs">×{b.quantity}</p>
-                </div>
+              <div className="icon-tile" style={{ background: colors.subtle }}>
+                {profit >= 0
+                  ? <TrendingUp size={22} strokeWidth={1.75} color={colors.income} />
+                  : <TrendingDown size={22} strokeWidth={1.75} color={colors.expense} />}
               </div>
-            ))}
-          </div>
-        </div>
+            </div>
+          </Card>
+
+          {/* Stat grid */}
+          <Grid columns={2} gap="sm">
+            <StatCard icon={TrendingUp} label="Total sales" value={fmt(totalSell)} sub={`${birds.length} transactions`} valueColor={colors.income} />
+            <StatCard icon={TrendingDown} label="Purchases" value={fmt(totalBuy)} sub={`${feeds.length} transactions`} valueColor={colors.expense} />
+            <StatCard icon={Bird} label="Birds sold" value={totalBirdsSold} sub="Total qty" />
+            <StatCard icon={CreditCard} label="Unpaid" value={fmt(unpaidSell)} sub="Pending" valueColor={colors.pending} />
+          </Grid>
+
+          {/* Top birds */}
+          {topBirds.length > 0 && (
+            <Card variant="outlined" padding="md">
+              <SectionTitle>Top birds by revenue</SectionTitle>
+              <Stack gap="sm">
+                {topBirds.map(([bird, amount]) => {
+                  const pct = totalSell ? Math.round((amount / totalSell) * 100) : 0;
+                  return (
+                    <div key={bird}>
+                      <div className="row tiny">
+                        <span className="truncate" style={{ maxWidth: "55%" }}>{bird}</span>
+                        <span style={{ fontWeight: 500, color: colors.heading }}>
+                          {fmt(amount)} <span style={{ color: colors.muted }}>({pct}%)</span>
+                        </span>
+                      </div>
+                      <div className="bar-track"><div className="bar-fill" style={{ width: `${pct}%` }} /></div>
+                    </div>
+                  );
+                })}
+              </Stack>
+            </Card>
+          )}
+
+          {/* Locations */}
+          {topLocations.length > 0 && (
+            <Card variant="outlined" padding="md">
+              <SectionTitle>Sales by location</SectionTitle>
+              <Grid columns={2} gap="sm">
+                {topLocations.map(([loc, amount]) => (
+                  <div key={loc} className="detail-box">
+                    <p className="label">{loc || "Unknown"}</p>
+                    <p className="title" style={{ fontSize: 14 }}>{fmt(amount)}</p>
+                  </div>
+                ))}
+              </Grid>
+            </Card>
+          )}
+
+          {/* Recent sales */}
+          {recentSales.length > 0 && (
+            <Card variant="outlined" padding="md">
+              <SectionTitle>Recent sales</SectionTitle>
+              {recentSales.map((b, i) => (
+                <div key={i} className="row list-row">
+                  <div className="min0">
+                    <p className="truncate" style={{ fontWeight: 500, color: colors.heading, fontSize: 14 }}>{b.birds}</p>
+                    <p className="muted tiny">{b.customerName} · {b.date}</p>
+                  </div>
+                  <div className="right">
+                    <p style={{ color: colors.income, fontWeight: 600, fontSize: 14 }}>{fmt(b.amount)}</p>
+                    <p className="muted tiny">×{b.quantity}</p>
+                  </div>
+                </div>
+              ))}
+            </Card>
+          )}
+        </>
       )}
-      </>
-      )}
-    </div>
+    </Stack>
   );
 };
 

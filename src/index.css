@@ -1,72 +1,254 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
-
-@layer base {
-  * { -webkit-tap-highlight-color: transparent; }
-  html { touch-action: manipulation; }
-  body {
-    background: linear-gradient(135deg, #2a210f 0%, #1e1b4b 50%, #7085b6 100%);
-    min-height: 100vh;
-    font-family: 'Inter', sans-serif;
-    overscroll-behavior: none;
-  }
+/* App shell layout only. Component styling comes from react-typescript-ui. */
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+html {
+  touch-action: manipulation;
+}
+body {
+  margin: 0;
+  background: #f7f6f4;
+  min-height: 100vh;
+  font-family: "Inter", system-ui, sans-serif;
+  color: #3f3b37;
+  font-variant-numeric: tabular-nums;
+  overscroll-behavior: none;
+}
+:focus-visible {
+  outline: 2px solid #7a1f2b;
+  outline-offset: 2px;
+}
+p,
+h1,
+h2,
+h3 {
+  margin: 0;
 }
 
-@layer utilities {
-  .glass {
-    background: rgba(255, 255, 255, 0.07);
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
-    border: 1px solid rgba(255, 255, 255, 0.12);
+/* ---------- shell ---------- */
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: #ffffff;
+  border-bottom: 1px solid #e3e0db;
+  padding-top: env(safe-area-inset-top, 0px);
+}
+.app-header-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 6px 16px;
+  min-height: 56px;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.brand img {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+.brand-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: #1f1c1a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.brand-sub {
+  font-size: 12px;
+  color: #7a756e;
+}
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.app-main {
+  max-width: 672px;
+  margin: 0 auto;
+  padding: 16px 12px calc(88px + env(safe-area-inset-bottom, 0px));
+}
+.app-bottom {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
+  background: #ffffff;
+  border-top: 1px solid #e3e0db;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.app-bottom > * {
+  max-width: 672px;
+  margin: 0 auto;
+}
+
+/* ---------- small helpers ---------- */
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.min0 {
+  min-width: 0;
+}
+.truncate {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.right {
+  text-align: right;
+  flex-shrink: 0;
+}
+.label {
+  font-size: 12px;
+  font-weight: 500;
+  color: #7a756e;
+}
+.big-number {
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.hero-number {
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.title {
+  font-size: 15px;
+  font-weight: 600;
+  color: #1f1c1a;
+}
+.muted {
+  color: #7a756e;
+  font-size: 13px;
+}
+.tiny {
+  font-size: 12px;
+}
+.clickable {
+  cursor: pointer;
+}
+.center {
+  text-align: center;
+}
+.status {
+  font-size: 12px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.status::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: currentColor;
+}
+.bar-track {
+  height: 6px;
+  border-radius: 999px;
+  background: #efedea;
+  overflow: hidden;
+  margin-top: 4px;
+}
+.bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: #7a1f2b;
+}
+.detail-box {
+  background: #f7f6f4;
+  border: 1px solid #e3e0db;
+  border-radius: 8px;
+  padding: 10px;
+}
+.list-row {
+  padding: 10px 0;
+  border-bottom: 1px solid #e3e0db;
+}
+.list-row:last-child {
+  border-bottom: 0;
+}
+.toolbar {
+  display: flex;
+  gap: 8px;
+}
+.toolbar > :first-child {
+  flex: 1;
+}
+.icon-tile {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.hide-narrow {
+  display: none;
+}
+@media (min-width: 640px) {
+  .hide-narrow {
+    display: inline;
   }
-  .glass-strong {
-    background: rgba(255, 255, 255, 0.12);
-    backdrop-filter: blur(30px);
-    -webkit-backdrop-filter: blur(30px);
-    border: 1px solid rgba(255, 255, 255, 0.18);
-  }
-  .glass-card {
-    background: rgba(255, 255, 255, 0.06);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    box-shadow: 0 8px 32px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.1);
-  }
-  .glass-input {
-    background: rgba(255, 255, 255, 0.08);
-    border: 1px solid rgba(255, 255, 255, 0.15);
-    color: white;
-  }
-  .glass-input::placeholder { color: rgba(255,255,255,0.4); }
-  .glass-input:focus {
-    background: rgba(255, 255, 255, 0.12);
-    border-color: rgba(139, 92, 246, 0.6);
-    outline: none;
-    box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.2);
-  }
-  .glass-input option { background: #1e1b4b; color: white; }
-  .safe-bottom { padding-bottom: env(safe-area-inset-bottom, 0px); }
-  .safe-top { padding-top: env(safe-area-inset-top, 0px); }
+}
+.login-wrap {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.login-card {
+  width: 100%;
+  max-width: 380px;
+}
+.login-logo {
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+  display: block;
+  margin: 0 auto 12px;
+}
+.empty-logo {
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+  display: block;
+  margin: 0 auto 12px;
+  opacity: 0.9;
 }
 
 /* Prevent iOS Safari from zooming the page when a form field is focused */
 @supports (-webkit-touch-callout: none) {
-  input, select, textarea {
+  input,
+  select,
+  textarea {
     font-size: 16px !important;
   }
 }
-
-/* iOS Safari renders date/time inputs with their own boxed segment UI that
-   ignores the input's set width/padding and overflows its rounded container.
-   Resetting appearance lets our own width/padding rules apply instead. */
-input[type="date"],
-input[type="time"],
-input[type="datetime-local"] {
-  -webkit-appearance: none;
-  appearance: none;
-  min-width: 0;
-  max-width: 100%;
-  color-scheme: dark;
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }

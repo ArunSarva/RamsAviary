@@ -1,4 +1,5 @@
 export interface BirdTransaction {
+  id?: number;
   slNo: number;
   date: string;
   birds: string;
@@ -13,6 +14,7 @@ export interface BirdTransaction {
 }
 
 export interface FeedTransaction {
+  id?: number;
   slNo: number;
   date: string;
   item: string;

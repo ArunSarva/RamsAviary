@@ -1,33 +1,62 @@
 import * as XLSX from "xlsx";
 import { AppData, BirdTransaction, FeedTransaction } from "./types";
 
+const pad = (n: number) => String(n).padStart(2, "0");
+
+/** Local calendar date as YYYY-MM-DD (toISOString would shift IST dates back a day). */
+export const localDateString = (d: Date = new Date()) =>
+  `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+function toDateString(raw: unknown): string {
+  if (raw instanceof Date) return isNaN(raw.getTime()) ? "" : localDateString(raw);
+  if (typeof raw === "number") {
+    const d = XLSX.SSF.parse_date_code(raw);
+    return d ? `${d.y}-${pad(d.m)}-${pad(d.d)}` : "";
+  }
+  if (typeof raw === "string" && raw) {
+    // Full timestamps (e.g. "2025-05-24T18:29:50.000Z") are converted to the local day.
+    if (raw.includes("T")) {
+      const d = new Date(raw);
+      if (!isNaN(d.getTime())) return localDateString(d);
+    }
+    return raw.slice(0, 10);
+  }
+  return "";
+}
+
+/** Index of the first data row: just after the "Sl.No" header and an optional "Total/UOM" sub-header. */
+function dataStart(rows: any[][]): number {
+  const header = rows.findIndex(
+    (r) => typeof r[0] === "string" && /sl\.?\s*no/i.test(r[0]),
+  );
+  if (header === -1) throw new Error("Header row (Sl.No) not found");
+  let i = header + 1;
+  const next = rows[i];
+  if (next && !next[0] && next.some((v) => /^(total|uom)$/i.test(String(v)))) i++;
+  return i;
+}
+
 export function parseExcelData(buffer: ArrayBuffer): AppData {
-  const wb = XLSX.read(buffer, { type: "array", cellDates: true });
+  const wb = XLSX.read(buffer, { type: "array" }) // raw date serials; SheetJS Date objects land 10s before local midnight;
 
   // Parse Birds sheet
   const birdsSheet = wb.Sheets["Birds"];
+  const feedsSheetCheck = wb.Sheets["Feeds & Consumables."];
+  if (!birdsSheet || !feedsSheetCheck)
+    throw new Error('Sheets "Birds" and "Feeds & Consumables." are required');
   const birdsRaw = XLSX.utils.sheet_to_json(birdsSheet, {
     header: 1,
     defval: "",
   }) as any[][];
 
   const birds: BirdTransaction[] = [];
-  // Data starts at row index 14 (row 15 in Excel, 0-indexed = 14)
-  for (let i = 14; i < birdsRaw.length; i++) {
+  for (let i = dataStart(birdsRaw); i < birdsRaw.length; i++) {
     const row = birdsRaw[i];
     if (!row[2] && !row[3]) continue; // skip empty rows
+    if (typeof row[0] === "string" && /sl\.?\s*no/i.test(row[0])) continue; // stray header
     const slNo = row[0] || birds.length + 1;
-    const rawDate = row[1];
-    let date = "";
-    if (rawDate instanceof Date) {
-      date = rawDate.toISOString().split("T")[0];
-    } else if (typeof rawDate === "string" && rawDate) {
-      date = rawDate.split("T")[0];
-    } else if (typeof rawDate === "number") {
-      const d = XLSX.SSF.parse_date_code(rawDate);
-      if (d)
-        date = `${d.y}-${String(d.m).padStart(2, "0")}-${String(d.d).padStart(2, "0")}`;
-    }
+    const date = toDateString(row[1]);
+
     const amount = parseFloat(row[10]) || 0;
     if (amount === 0 && !row[2]) continue;
     birds.push({
@@ -53,22 +82,13 @@ export function parseExcelData(buffer: ArrayBuffer): AppData {
   }) as any[][];
 
   const feeds: FeedTransaction[] = [];
-  // Data starts at row index 11 (row 12)
-  for (let i = 12; i < feedsRaw.length; i++) {
+  for (let i = dataStart(feedsRaw); i < feedsRaw.length; i++) {
     const row = feedsRaw[i];
     if (!row[2] && !row[3]) continue;
+    if (typeof row[0] === "string" && /sl\.?\s*no/i.test(row[0])) continue; // stray header
     const slNo = row[0] || feeds.length + 1;
-    const rawDate = row[1];
-    let date = "";
-    if (rawDate instanceof Date) {
-      date = rawDate.toISOString().split("T")[0];
-    } else if (typeof rawDate === "string" && rawDate) {
-      date = rawDate.split("T")[0];
-    } else if (typeof rawDate === "number") {
-      const d = XLSX.SSF.parse_date_code(rawDate);
-      if (d)
-        date = `${d.y}-${String(d.m).padStart(2, "0")}-${String(d.d).padStart(2, "0")}`;
-    }
+    const date = toDateString(row[1]);
+
     const amount = parseFloat(row[11]) || 0;
     if (amount === 0 && !row[2]) continue;
     feeds.push({

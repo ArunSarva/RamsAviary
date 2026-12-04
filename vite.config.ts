@@ -3,6 +3,10 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
+  server: {
+    // "npm run dev:api" serves the Worker + local D1 on port 8787.
+    proxy: { '/api': 'http://127.0.0.1:8787' },
+  },
   plugins: [
     react(),
     VitePWA({
@@ -12,8 +16,8 @@ export default defineConfig({
         name: "Ram's Aviary",
         short_name: "Ram's Aviary",
         description: 'Bird aviary transaction & inventory tracker',
-        theme_color: '#0f172a',
-        background_color: '#1e1b4b',
+        theme_color: '#7A1F2B',
+        background_color: '#F7F6F4',
         display: 'standalone',
         orientation: 'portrait',
         start_url: '/',

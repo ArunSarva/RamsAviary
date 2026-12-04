@@ -1,5 +1,8 @@
 import React, { useState } from 'react';
+import { Button, Card, Field, Grid, Input, Select, Stack, ToggleButton, ToggleButtonGroup } from 'react-typescript-ui';
 import { BirdTransaction, FeedTransaction } from '../types';
+import { localDateString } from '../excelUtils';
+import { colors, fmt } from '../theme';
 
 interface AddTransactionProps {
   onAddBird: (t: BirdTransaction) => void;
@@ -18,28 +21,37 @@ const FEED_ITEMS = [
 ];
 const LOCATIONS = ['Mysore','Bangalore','Chennai','Mandya','Kerala','Nagara','KGF','Pune','TS','Hassan','KR pete'];
 
-const inputCls = "glass-input w-full rounded-xl px-4 py-3 text-sm transition-all";
-const labelCls = "text-white/50 text-xs font-medium block mb-1.5";
+const opts = (values: string[]) => values.map(v => ({ label: v, value: v }));
+const STATUS_OPTIONS = [{ label: 'Paid', value: 'Paid' }, { label: 'Not Paid', value: 'Not Paid' }];
+const PAYMENT_OPTIONS = opts(['On Credit', 'On Cash', 'UPI']);
+const UOM_OPTIONS = opts(['Nos', 'Kg', 'ml', 'L']);
 
-const Field = ({ label, children }: { label: string; children: React.ReactNode }) => (
-  <div>
-    <label className={labelCls}>{label}</label>
-    {children}
+const emptyBird = (date: string) => ({
+  date, birds: '', customerName: '', location: '', status: 'Paid',
+  paymentMethod: 'On Credit', quantity: '', unitPrice: '', remarks: '',
+});
+const emptyFeed = (date: string) => ({
+  date, item: '', supplierName: '', location: '', status: 'Paid',
+  paymentMethod: 'On Credit', quantity: '', uom: 'Nos', unitPrice: '', remarks: '',
+});
+
+const TotalBox = ({ amount, color }: { amount: number; color: string }) => (
+  <div className="detail-box row">
+    <span className="muted">Total amount</span>
+    <span className="big-number" style={{ color }}>{fmt(amount)}</span>
   </div>
 );
 
 const AddTransaction: React.FC<AddTransactionProps> = ({ onAddBird, onAddFeed }) => {
   const [type, setType] = useState<'sell' | 'buy'>('sell');
-  const today = new Date().toISOString().split('T')[0];
+  const today = localDateString();
 
-  const [birdForm, setBirdForm] = useState({
-    date: today, birds: '', customerName: '', location: '', status: 'Paid',
-    paymentMethod: 'On Credit', quantity: '', unitPrice: '', remarks: '',
-  });
-  const [feedForm, setFeedForm] = useState({
-    date: today, item: '', supplierName: '', location: '', status: 'Paid',
-    paymentMethod: 'On Credit', quantity: '', uom: 'Nos', unitPrice: '', remarks: '',
-  });
+  const [birdForm, setBirdForm] = useState(() => emptyBird(today));
+  const [feedForm, setFeedForm] = useState(() => emptyFeed(today));
+  const setB = (k: keyof ReturnType<typeof emptyBird>) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
+    setBirdForm(p => ({ ...p, [k]: e.target.value }));
+  const setF = (k: keyof ReturnType<typeof emptyFeed>) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
+    setFeedForm(p => ({ ...p, [k]: e.target.value }));
 
   const birdTotal = (parseFloat(birdForm.quantity) || 0) * (parseFloat(birdForm.unitPrice) || 0);
   const feedTotal = (parseFloat(feedForm.quantity) || 0) * (parseFloat(feedForm.unitPrice) || 0);
@@ -56,7 +68,7 @@ const AddTransaction: React.FC<AddTransactionProps> = ({ onAddBird, onAddFeed })
       quantity: parseFloat(birdForm.quantity), unitPrice: parseFloat(birdForm.unitPrice),
       amount: birdTotal, remarks: birdForm.remarks,
     });
-    setBirdForm({ date: today, birds: '', customerName: '', location: '', status: 'Paid', paymentMethod: 'On Credit', quantity: '', unitPrice: '', remarks: '' });
+    setBirdForm(emptyBird(today));
   };
 
   const handleFeedSubmit = () => {
@@ -71,168 +83,107 @@ const AddTransaction: React.FC<AddTransactionProps> = ({ onAddBird, onAddFeed })
       quantity: parseFloat(feedForm.quantity), uom: feedForm.uom,
       unitPrice: parseFloat(feedForm.unitPrice), amount: feedTotal, remarks: feedForm.remarks,
     });
-    setFeedForm({ date: today, item: '', supplierName: '', location: '', status: 'Paid', paymentMethod: 'On Credit', quantity: '', uom: 'Nos', unitPrice: '', remarks: '' });
+    setFeedForm(emptyFeed(today));
   };
 
   return (
-    <div className="space-y-4">
-      {/* Toggle */}
-      <div className="glass-card rounded-2xl p-1.5 flex gap-1">
-        <button
-          onClick={() => setType('sell')}
-          className={`flex-1 py-3 rounded-xl text-sm font-semibold transition-all ${type === 'sell' ? 'bg-emerald-500/30 text-emerald-300 border border-emerald-500/40' : 'text-white/40'}`}
-        >
-          🐦 Bird Sale
-        </button>
-        <button
-          onClick={() => setType('buy')}
-          className={`flex-1 py-3 rounded-xl text-sm font-semibold transition-all ${type === 'buy' ? 'bg-rose-500/30 text-rose-300 border border-rose-500/40' : 'text-white/40'}`}
-        >
-          🛒 Purchase
-        </button>
-      </div>
+    <Stack gap="md">
+      <ToggleButtonGroup
+        value={type}
+        exclusive
+        color="primary"
+        onChange={v => { if (v === 'sell' || v === 'buy') setType(v); }}
+        className="toolbar"
+      >
+        <ToggleButton value="sell" style={{ flex: 1 }}>Sale</ToggleButton>
+        <ToggleButton value="buy" style={{ flex: 1 }}>Purchase</ToggleButton>
+      </ToggleButtonGroup>
 
       {type === 'sell' ? (
-        <div className="glass-card rounded-2xl p-4 space-y-3">
-          <Field label="Date">
-            <input type="date" className={inputCls} value={birdForm.date}
-              onChange={e => setBirdForm(p => ({ ...p, date: e.target.value }))} />
-          </Field>
-          <Field label="Bird Type *">
-            <input list="bird-types" className={inputCls} placeholder="e.g. Helicopter Budgies" value={birdForm.birds}
-              onChange={e => setBirdForm(p => ({ ...p, birds: e.target.value }))} />
-            <datalist id="bird-types">{BIRD_TYPES.map(b => <option key={b} value={b} />)}</datalist>
-          </Field>
-          <Field label="Customer Name *">
-            <input type="text" className={inputCls} placeholder="Customer name" value={birdForm.customerName}
-              onChange={e => setBirdForm(p => ({ ...p, customerName: e.target.value }))} />
-          </Field>
-          <Field label="Location">
-            <input list="locations-s" className={inputCls} placeholder="City" value={birdForm.location}
-              onChange={e => setBirdForm(p => ({ ...p, location: e.target.value }))} />
-            <datalist id="locations-s">{LOCATIONS.map(l => <option key={l} value={l} />)}</datalist>
-          </Field>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Quantity *">
-              <input type="number" inputMode="numeric" className={inputCls} placeholder="0" value={birdForm.quantity}
-                onChange={e => setBirdForm(p => ({ ...p, quantity: e.target.value }))} />
+        <Card variant="outlined" padding="md">
+          <Stack gap="md">
+            <Field label="Date" htmlFor="s-date">
+              <Input id="s-date" type="date" value={birdForm.date} onChange={setB('date')} />
             </Field>
-            <Field label="Unit Price (₹) *">
-              <input type="number" inputMode="decimal" className={inputCls} placeholder="0" value={birdForm.unitPrice}
-                onChange={e => setBirdForm(p => ({ ...p, unitPrice: e.target.value }))} />
+            <Field label="Bird type" required htmlFor="s-bird">
+              <Input id="s-bird" list="bird-types" placeholder="e.g. Helicopter Budgies" value={birdForm.birds} onChange={setB('birds')} />
+              <datalist id="bird-types">{BIRD_TYPES.map(b => <option key={b} value={b} />)}</datalist>
             </Field>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Status">
-              <select className={inputCls} value={birdForm.status}
-                onChange={e => setBirdForm(p => ({ ...p, status: e.target.value }))}>
-                <option>Paid</option>
-                <option>Not Paid</option>
-              </select>
+            <Field label="Customer name" required htmlFor="s-cust">
+              <Input id="s-cust" placeholder="Customer name" value={birdForm.customerName} onChange={setB('customerName')} />
             </Field>
-            <Field label="Payment">
-              <select className={inputCls} value={birdForm.paymentMethod}
-                onChange={e => setBirdForm(p => ({ ...p, paymentMethod: e.target.value }))}>
-                <option>On Credit</option>
-                <option>On Cash</option>
-                <option>UPI</option>
-              </select>
+            <Field label="Location" htmlFor="s-loc">
+              <Input id="s-loc" list="locations-s" placeholder="City" value={birdForm.location} onChange={setB('location')} />
+              <datalist id="locations-s">{LOCATIONS.map(l => <option key={l} value={l} />)}</datalist>
             </Field>
-          </div>
-          <Field label="Remarks">
-            <input type="text" className={inputCls} placeholder="Optional notes" value={birdForm.remarks}
-              onChange={e => setBirdForm(p => ({ ...p, remarks: e.target.value }))} />
-          </Field>
-
-          {birdTotal > 0 && (
-            <div className="glass rounded-xl px-4 py-3 flex justify-between items-center">
-              <span className="text-white/50 text-sm">Total Amount</span>
-              <span className="text-emerald-400 text-xl font-bold">₹{birdTotal.toLocaleString('en-IN')}</span>
-            </div>
-          )}
-
-          <button onClick={handleBirdSubmit}
-            className="w-full py-3.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-semibold text-sm active:scale-95 transition-all shadow-lg shadow-emerald-900/30 mt-1">
-            ✅ Add Sale Entry
-          </button>
-        </div>
-      ) : (
-        <div className="glass-card rounded-2xl p-4 space-y-3">
-          <Field label="Date">
-            <input type="date" className={inputCls} value={feedForm.date}
-              onChange={e => setFeedForm(p => ({ ...p, date: e.target.value }))} />
-          </Field>
-          <Field label="Item *">
-            <input list="feed-items" className={inputCls} placeholder="e.g. Helicopter budgies" value={feedForm.item}
-              onChange={e => setFeedForm(p => ({ ...p, item: e.target.value }))} />
-            <datalist id="feed-items">{FEED_ITEMS.map(f => <option key={f} value={f} />)}</datalist>
-          </Field>
-          <Field label="Supplier Name *">
-            <input type="text" className={inputCls} placeholder="Supplier name" value={feedForm.supplierName}
-              onChange={e => setFeedForm(p => ({ ...p, supplierName: e.target.value }))} />
-          </Field>
-          <Field label="Location">
-            <input list="locations-b" className={inputCls} placeholder="City" value={feedForm.location}
-              onChange={e => setFeedForm(p => ({ ...p, location: e.target.value }))} />
-            <datalist id="locations-b">{LOCATIONS.map(l => <option key={l} value={l} />)}</datalist>
-          </Field>
-          <div className="grid grid-cols-3 gap-2">
-            <div className="col-span-2">
-              <Field label="Quantity *">
-                <input type="number" inputMode="numeric" className={inputCls} placeholder="0" value={feedForm.quantity}
-                  onChange={e => setFeedForm(p => ({ ...p, quantity: e.target.value }))} />
+            <Grid columns={2} gap="md">
+              <Field label="Quantity" required htmlFor="s-qty">
+                <Input id="s-qty" type="number" inputMode="numeric" placeholder="0" value={birdForm.quantity} onChange={setB('quantity')} />
               </Field>
-            </div>
-            <Field label="UOM">
-              <select className={inputCls} value={feedForm.uom}
-                onChange={e => setFeedForm(p => ({ ...p, uom: e.target.value }))}>
-                <option>Nos</option>
-                <option>Kg</option>
-                <option>ml</option>
-                <option>L</option>
-              </select>
+              <Field label="Unit price (₹)" required htmlFor="s-price">
+                <Input id="s-price" type="number" inputMode="decimal" placeholder="0" value={birdForm.unitPrice} onChange={setB('unitPrice')} />
+              </Field>
+            </Grid>
+            <Grid columns={2} gap="md">
+              <Field label="Status" htmlFor="s-status">
+                <Select id="s-status" options={STATUS_OPTIONS} value={birdForm.status} onChange={setB('status')} />
+              </Field>
+              <Field label="Payment" htmlFor="s-pay">
+                <Select id="s-pay" options={PAYMENT_OPTIONS} value={birdForm.paymentMethod} onChange={setB('paymentMethod')} />
+              </Field>
+            </Grid>
+            <Field label="Remarks" htmlFor="s-rem">
+              <Input id="s-rem" placeholder="Optional notes" value={birdForm.remarks} onChange={setB('remarks')} />
             </Field>
-          </div>
-          <Field label="Unit Price (₹) *">
-            <input type="number" inputMode="decimal" className={inputCls} placeholder="0" value={feedForm.unitPrice}
-              onChange={e => setFeedForm(p => ({ ...p, unitPrice: e.target.value }))} />
-          </Field>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Status">
-              <select className={inputCls} value={feedForm.status}
-                onChange={e => setFeedForm(p => ({ ...p, status: e.target.value }))}>
-                <option>Paid</option>
-                <option>Not Paid</option>
-              </select>
+            {birdTotal > 0 && <TotalBox amount={birdTotal} color={colors.income} />}
+            <Button fullWidth onClick={handleBirdSubmit}>Add sale entry</Button>
+          </Stack>
+        </Card>
+      ) : (
+        <Card variant="outlined" padding="md">
+          <Stack gap="md">
+            <Field label="Date" htmlFor="b-date">
+              <Input id="b-date" type="date" value={feedForm.date} onChange={setF('date')} />
             </Field>
-            <Field label="Payment">
-              <select className={inputCls} value={feedForm.paymentMethod}
-                onChange={e => setFeedForm(p => ({ ...p, paymentMethod: e.target.value }))}>
-                <option>On Credit</option>
-                <option>On Cash</option>
-                <option>UPI</option>
-              </select>
+            <Field label="Item" required htmlFor="b-item">
+              <Input id="b-item" list="feed-items" placeholder="e.g. Helicopter budgies" value={feedForm.item} onChange={setF('item')} />
+              <datalist id="feed-items">{FEED_ITEMS.map(f => <option key={f} value={f} />)}</datalist>
             </Field>
-          </div>
-          <Field label="Remarks">
-            <input type="text" className={inputCls} placeholder="Optional notes" value={feedForm.remarks}
-              onChange={e => setFeedForm(p => ({ ...p, remarks: e.target.value }))} />
-          </Field>
-
-          {feedTotal > 0 && (
-            <div className="glass rounded-xl px-4 py-3 flex justify-between items-center">
-              <span className="text-white/50 text-sm">Total Amount</span>
-              <span className="text-rose-400 text-xl font-bold">₹{feedTotal.toLocaleString('en-IN')}</span>
-            </div>
-          )}
-
-          <button onClick={handleFeedSubmit}
-            className="w-full py-3.5 rounded-xl bg-gradient-to-r from-rose-600 to-pink-600 text-white font-semibold text-sm active:scale-95 transition-all shadow-lg shadow-rose-900/30 mt-1">
-            ✅ Add Purchase Entry
-          </button>
-        </div>
+            <Field label="Supplier name" required htmlFor="b-sup">
+              <Input id="b-sup" placeholder="Supplier name" value={feedForm.supplierName} onChange={setF('supplierName')} />
+            </Field>
+            <Field label="Location" htmlFor="b-loc">
+              <Input id="b-loc" list="locations-b" placeholder="City" value={feedForm.location} onChange={setF('location')} />
+              <datalist id="locations-b">{LOCATIONS.map(l => <option key={l} value={l} />)}</datalist>
+            </Field>
+            <Grid templateColumns="2fr 1fr" gap="md">
+              <Field label="Quantity" required htmlFor="b-qty">
+                <Input id="b-qty" type="number" inputMode="numeric" placeholder="0" value={feedForm.quantity} onChange={setF('quantity')} />
+              </Field>
+              <Field label="UOM" htmlFor="b-uom">
+                <Select id="b-uom" options={UOM_OPTIONS} value={feedForm.uom} onChange={setF('uom')} />
+              </Field>
+            </Grid>
+            <Field label="Unit price (₹)" required htmlFor="b-price">
+              <Input id="b-price" type="number" inputMode="decimal" placeholder="0" value={feedForm.unitPrice} onChange={setF('unitPrice')} />
+            </Field>
+            <Grid columns={2} gap="md">
+              <Field label="Status" htmlFor="b-status">
+                <Select id="b-status" options={STATUS_OPTIONS} value={feedForm.status} onChange={setF('status')} />
+              </Field>
+              <Field label="Payment" htmlFor="b-pay">
+                <Select id="b-pay" options={PAYMENT_OPTIONS} value={feedForm.paymentMethod} onChange={setF('paymentMethod')} />
+              </Field>
+            </Grid>
+            <Field label="Remarks" htmlFor="b-rem">
+              <Input id="b-rem" placeholder="Optional notes" value={feedForm.remarks} onChange={setF('remarks')} />
+            </Field>
+            {feedTotal > 0 && <TotalBox amount={feedTotal} color={colors.expense} />}
+            <Button fullWidth onClick={handleFeedSubmit}>Add purchase entry</Button>
+          </Stack>
+        </Card>
       )}
-    </div>
+    </Stack>
   );
 };
 
