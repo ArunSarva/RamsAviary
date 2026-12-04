@@ -29,3 +29,6 @@ yarn-error.log*
 
 # Agent notes and test files
 .agents/
+
+# This project uses npm; a yarn.lock makes Cloudflare switch to Yarn
+yarn.lock
