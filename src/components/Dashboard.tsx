@@ -56,8 +56,8 @@ const Dashboard: React.FC<DashboardProps> = ({ data }) => {
     return list;
   }, [data.birds, data.feeds, currentYear]);
 
-  const [selectedYear, setSelectedYear] = useState(ALL);
-  const [selectedMonth, setSelectedMonth] = useState(ALL);
+  const [selectedYear, setSelectedYear] = useState(String(currentYear));
+  const [selectedMonth, setSelectedMonth] = useState(pad2(currentMonth));
 
   const monthCount = Number(selectedYear) === currentYear ? currentMonth : 12;
 

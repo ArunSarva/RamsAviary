@@ -1,11 +1,9 @@
-import React, { useState, useCallback, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import {
   LayoutDashboard,
   Bird,
   ShoppingBasket,
   Plus,
-  Download,
-  Upload,
   RefreshCw,
   LogOut,
 } from "lucide-react";
@@ -27,7 +25,7 @@ import AddTransaction from "./components/AddTransaction";
 import Login from "./components/Login";
 import ConfirmModal from "./components/ConfirmModal";
 import { AppData, BirdTransaction, FeedTransaction, TabType } from "./types";
-import { parseExcelData, downloadExcel, loadFromLocalStorage } from "./excelUtils";
+import { loadFromLocalStorage } from "./utils";
 import * as api from "./api";
 import RamLogo from "./assets/Ramslogo.png";
 
@@ -41,9 +39,7 @@ function App() {
   const [data, setData] = useState<AppData>(INITIAL_DATA);
   const [activeTab, setActiveTab] = useState<TabType>("dashboard");
   const [loading, setLoading] = useState(false);
-  const [pendingImport, setPendingImport] = useState<AppData | null>(null);
   const [localToMove, setLocalToMove] = useState<AppData | null>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
   const toast = useToast();
 
   const showToast = (title: string, color: Color = "success") =>
@@ -92,35 +88,6 @@ function App() {
     localStorage.removeItem(OLD_LOCAL_KEY);
     setLocalToMove(null);
     if (moved) showToast("Browser data moved to the database");
-  };
-
-  const handleFileImport = useCallback(
-    (e: React.ChangeEvent<HTMLInputElement>) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = (ev) => {
-        try {
-          setPendingImport(parseExcelData(ev.target?.result as ArrayBuffer));
-        } catch (err) {
-          showToast(err instanceof Error ? err.message : "Error reading file", "danger");
-        }
-      };
-      reader.readAsArrayBuffer(file);
-      e.target.value = "";
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
-  );
-
-  const confirmImport = () => {
-    const parsed = pendingImport;
-    setPendingImport(null);
-    if (!parsed) return;
-    run(async () => {
-      setData(await api.replaceData(parsed));
-      showToast(`Loaded ${parsed.birds.length} sales + ${parsed.feeds.length} purchases`);
-    });
   };
 
   const handleAddBird = (t: BirdTransaction) =>
@@ -173,32 +140,6 @@ function App() {
             </div>
           </div>
           <div className="header-actions">
-            <input
-              type="file"
-              accept=".xlsx,.xls"
-              ref={fileRef}
-              onChange={handleFileImport}
-              hidden
-            />
-            <Button
-              variant="outline"
-              color="neutral"
-              size="sm"
-              onClick={() => fileRef.current?.click()}
-              disabled={loading}
-              leftIcon={<Upload size={16} strokeWidth={1.75} />}
-              aria-label="Import Excel"
-            >
-              <span className="hide-narrow">Import</span>
-            </Button>
-            <Button
-              size="sm"
-              onClick={() => downloadExcel(data)}
-              leftIcon={<Download size={16} strokeWidth={1.75} />}
-              aria-label="Export Excel"
-            >
-              <span className="hide-narrow">Export</span>
-            </Button>
             <IconButton
               aria-label="Refresh"
               tooltip="Refresh"
@@ -228,16 +169,11 @@ function App() {
             <img src={RamLogo} alt="" className="empty-logo" />
             <p className="title" style={{ marginBottom: 4 }}>No data yet</p>
             <Text color="muted" size="sm" style={{ marginBottom: 16 }}>
-              Import your Excel or add entries manually.
+              Add your first entry to get started.
             </Text>
-            <Stack gap="sm">
-              <Button variant="outline" color="neutral" fullWidth onClick={() => fileRef.current?.click()} leftIcon={<Upload size={16} />}>
-                Import Excel
-              </Button>
-              <Button fullWidth onClick={() => setActiveTab("add")} leftIcon={<Plus size={16} />}>
-                Add new entry
-              </Button>
-            </Stack>
+            <Button fullWidth onClick={() => setActiveTab("add")} leftIcon={<Plus size={16} />}>
+              Add new entry
+            </Button>
           </Card>
         )}
 
@@ -257,15 +193,7 @@ function App() {
       </nav>
 
       <ConfirmModal
-        isOpen={!!pendingImport}
-        title="Replace all data?"
-        description={pendingImport ? `This replaces every entry in the database with ${pendingImport.birds.length} sales and ${pendingImport.feeds.length} purchases from the file. Export first if you want a backup.` : ""}
-        confirmLabel="Replace"
-        onConfirm={confirmImport}
-        onCancel={() => setPendingImport(null)}
-      />
-      <ConfirmModal
-        isOpen={!!localToMove && !pendingImport}
+        isOpen={!!localToMove}
         title="Move browser data to the database?"
         description={localToMove ? `This browser has ${localToMove.birds.length} sales and ${localToMove.feeds.length} purchases saved by the old version.${data.birds.length || data.feeds.length ? " Moving them REPLACES the entries already in the database." : ""} A backup copy stays in this browser either way.` : ""}
         confirmLabel="Move"

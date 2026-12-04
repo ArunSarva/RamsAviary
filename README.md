@@ -1,6 +1,6 @@
-# Ram's Aviary
+﻿# Ram's Aviary
 
-Bird aviary transaction & inventory tracker. Data is stored in a Cloudflare D1 database (free plan) behind a shared password. Records can also be imported from and exported to Excel.
+Bird aviary transaction & inventory tracker. Data is stored in a Cloudflare D1 database (free plan) behind a shared password.
 
 ## Local development
 
@@ -35,6 +35,6 @@ Every request needs `Authorization: Bearer <APP_PASSWORD>`.
 | ------ | ---------------------------------- | --------------------------------- |
 | POST   | `/api/login`                       | Check the password                |
 | GET    | `/api/data`                        | All sales and purchases           |
-| PUT    | `/api/data`                        | Replace everything (Excel import) |
+| PUT    | `/api/data`                        | Replace everything (old-data move) |
 | POST   | `/api/birds`, `/api/feeds`         | Add one entry                     |
 | DELETE | `/api/birds/:id`, `/api/feeds/:id` | Delete one entry                  |

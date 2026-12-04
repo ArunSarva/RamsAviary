@@ -37,7 +37,7 @@ export async function login(password: string): Promise<void> {
 
 export const fetchData = async () => withSlNo(await request<AppData>("/api/data"));
 
-/** Replaces every record in the database (used by Excel import and the one-time local move). */
+/** Replaces every record in the database (used by the one-time move of old browser data). */
 export const replaceData = async (data: AppData) =>
   withSlNo(await request<AppData>("/api/data", { method: "PUT", body: JSON.stringify(data) }));
 

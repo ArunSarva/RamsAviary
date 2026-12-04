@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Button, Card, Field, Grid, Input, Select, Stack, ToggleButton, ToggleButtonGroup } from 'react-typescript-ui';
 import { BirdTransaction, FeedTransaction } from '../types';
-import { localDateString } from '../excelUtils';
+import { localDateString } from '../utils';
 import { colors, fmt } from '../theme';
 
 interface AddTransactionProps {
