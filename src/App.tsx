@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   LayoutDashboard,
   Bird,
@@ -6,6 +6,7 @@ import {
   Plus,
   RefreshCw,
   LogOut,
+  Upload,
 } from "lucide-react";
 import {
   BottomNavigation,
@@ -27,6 +28,7 @@ import ConfirmModal from "./components/ConfirmModal";
 import { AppData, BirdTransaction, FeedTransaction, TabType } from "./types";
 import { loadFromLocalStorage } from "./utils";
 import * as api from "./api";
+import { parseWorkbook } from "./excelImport";
 import RamLogo from "./assets/Ramslogo.png";
 
 const INITIAL_DATA: AppData = { birds: [], feeds: [] };
@@ -40,6 +42,8 @@ function App() {
   const [activeTab, setActiveTab] = useState<TabType>("dashboard");
   const [loading, setLoading] = useState(false);
   const [localToMove, setLocalToMove] = useState<AppData | null>(null);
+  const [excelToImport, setExcelToImport] = useState<{ data: AppData; note: string } | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
   const toast = useToast();
 
   const showToast = (title: string, color: Color = "success") =>
@@ -124,6 +128,27 @@ function App() {
     });
   };
 
+  const pickExcel = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // allow choosing the same file again
+    if (!file) return;
+    try {
+      const { data: parsed, skippedBirds, skippedFeeds } = await parseWorkbook(file);
+      if (!parsed.birds.length && !parsed.feeds.length) {
+        showToast("No entries found. Expected 'Birds' and 'Feeds' sheets with a Sl.No / Date header row.", "warning");
+        return;
+      }
+      const skips = [
+        skippedBirds.length ? `sales Sl.No ${skippedBirds.join(", ")}` : "",
+        skippedFeeds.length ? `purchases Sl.No ${skippedFeeds.join(", ")}` : "",
+      ].filter(Boolean);
+      const note = skips.length ? ` Skipped (no date): ${skips.join("; ")}. Add the date in Excel and import again to include them.` : "";
+      setExcelToImport({ data: parsed, note });
+    } catch {
+      showToast("Could not read that file. Choose an .xlsx or .xls file.", "danger");
+    }
+  };
+
   if (!authed) return <Login onLoggedIn={() => setAuthed(true)} />;
 
   const isEmpty = data.birds.length === 0 && data.feeds.length === 0;
@@ -140,9 +165,22 @@ function App() {
             </div>
           </div>
           <div className="header-actions">
+            <input ref={fileInput} type="file" accept=".xlsx,.xls" hidden onChange={pickExcel} />
+            <IconButton
+              aria-label="Import Excel"
+              tooltip="Import Excel"
+              tooltipPlacement="bottom"
+              variant="ghost"
+              color="neutral"
+              size="sm"
+              disabled={loading}
+              onClick={() => fileInput.current?.click()}
+              icon={<Upload size={16} strokeWidth={1.75} />}
+            />
             <IconButton
               aria-label="Refresh"
               tooltip="Refresh"
+              tooltipPlacement="bottom"
               variant="ghost"
               color="neutral"
               size="sm"
@@ -153,6 +191,7 @@ function App() {
             <IconButton
               aria-label="Log out"
               tooltip="Log out"
+              tooltipPlacement="bottom"
               variant="ghost"
               color="neutral"
               size="sm"
@@ -208,6 +247,23 @@ function App() {
           });
         }}
         onCancel={() => finishLocalMove(false)}
+      />
+      <ConfirmModal
+        isOpen={!!excelToImport}
+        title="Import from Excel?"
+        description={excelToImport ? `Found ${excelToImport.data.birds.length} sales and ${excelToImport.data.feeds.length} purchases. Importing REPLACES all ${data.birds.length} sales and ${data.feeds.length} purchases currently in the database.${excelToImport.note}` : ""}
+        confirmLabel="Import"
+        cancelLabel="Cancel"
+        onConfirm={() => {
+          const parsed = excelToImport?.data;
+          if (!parsed) return;
+          setExcelToImport(null);
+          run(async () => {
+            setData(await api.replaceData(parsed));
+            showToast(`Imported ${parsed.birds.length} sales and ${parsed.feeds.length} purchases`);
+          });
+        }}
+        onCancel={() => setExcelToImport(null)}
       />
     </>
   );
